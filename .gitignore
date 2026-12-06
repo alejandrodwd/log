@@ -1,0 +1,30 @@
+# ESP-IDF build output
+firmware/build/
+firmware/managed_components/
+firmware/sdkconfig.old
+
+# Vendor PDFs (large; linked from README instead)
+docs/datasheets/
+
+# Frames dumped by tools/capture.py and tools/debayer.py
+/frame*.raw
+/frame_*.png
+/*_compare.png
+/tools/frame*.raw
+/tools/frame_*.png
+/tools/*_compare.png
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editors / OS
+.DS_Store
+.vscode/
+.idea/
+.cache/
+.project
+.cproject
+.settings/
