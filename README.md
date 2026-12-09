@@ -5,8 +5,8 @@
 One button, a fixed lens, no screen. Point, press, and forget about it. Storage and battery are sized so you practically never fill it or charge it. Photos stay as undeveloped RAW sensor data on the card until you plug the camera into a computer and *develop* them, the way film works.
 
 <p align="center">
-  <img src="photos/early/raw10_1280x960_GBRG_corrected.jpg" width="640" alt="One of the first frames from the prototype">
-  <br><sub>One of the first frames from the prototype (OV5647, 1280×960 binned, developed on a laptop with <code>tools/debayer.py</code>)</sub>
+  <img src="photos/IMG_0025.jpg" width="720" alt="A living room with a lit Christmas tree, shot on the prototype">
+  <br><sub>Shot on the prototype: OV5647 at its full 2592×1944, saved as RAW10 to the SD card, developed on a laptop with <code>tools/debayer.py</code></sub>
 </p>
 
 ---
@@ -42,22 +42,22 @@ Photos only. No video, and nothing extra. See [docs/UX.md](docs/UX.md) for how t
 🟡 **Prototype on the bench.** The pieces work separately and haven't been put together yet.
 
 - [x] ESP32-P4 captures a RAW frame over MIPI CSI (the ISP is bypassed, so data passes through unprocessed)
-- [x] Prototype sensor: **OV5647** (Pi Camera v1), 1280×960 2×2-binned RAW10 @ 45 fps mode
-- [x] Frame sent to a laptop over USB serial (base64) and developed in Python
-- [x] Working Bayer-order detection, grey-world white balance and gamma in the develop script
-- [ ] Write RAW frames to the SD card
-- [ ] Shutter button, wake from deep sleep, capture, sleep
-- [ ] Auto exposure
+- [x] Prototype sensor: **OV5647** (Pi Camera v1) at its full **2592×1944** RAW10 (our own sensor mode; ESP-IDF's ISP driver stops at 1920 wide, worked around since the ISP is bypassed)
+- [x] RAW frames written to the SD card (6.3 MB in ~0.65 s), read back and checksummed
+- [x] Card shows up as a USB drive on the second USB-C port (11 MB/s)
+- [x] Develop script: dead-pixel repair, Malvar-He-Cutler demosaic, white balance, colour matrix, JPEG out
+- [x] Auto exposure (the sensor's own, target lowered to keep highlights)
+- [ ] Shutter button, wake from deep sleep, capture, sleep (BOOT button takes a photo for now)
 - [ ] Status LED and battery/storage gauges
 - [ ] Switch to the IMX477 and the final lens
-- [ ] USB-C transfer and a proper "develop" app
+- [ ] A proper "develop" app
 - [ ] 3D-printed body
 
 ## Repo layout
 
 ```
-firmware/   ESP-IDF project for the ESP32-P4 (capture -> serial for now)
-tools/      Laptop-side scripts: receive frames, and debayer/develop them
+firmware/   ESP-IDF project for the ESP32-P4 (capture -> SD card, USB drive)
+tools/      Laptop-side scripts: copy photos over serial, and develop them
 photos/     Sample frames from the prototype
 docs/       UX notes (FireBeetle datasheets go in docs/datasheets/, which git ignores)
 ```
@@ -74,19 +74,28 @@ idf.py build flash
 
 Prototype wiring: OV5647 on the board's MIPI CSI connector, SCCB on SDA = GPIO7 and SCL = GPIO8, and the MIPI PHY powered from LDO channel 3 at 2.5 V (set in `idf.py menuconfig`).
 
-## Get a photo off the prototype
+## Get photos off the prototype
+
+Each boot takes a photo, and so does each press of BOOT. Photos are saved as `IMG_nnnn.RAW` (packed MIPI RAW10) on the SD card.
+
+1. **Pull the SD card** and put it in the computer. This is the fastest way.
+2. **USB drive:** connect **only** the second USB-C port (U8, the High-Speed one) to the computer. The card mounts as a drive. Both ports feed the same 5 V rail, so if the other port is also connected, whichever cable goes in second never connects.
+3. **Serial fallback (slow, ~90 s per photo):** on the console port (U5):
+   ```bash
+   python tools/pull.py /dev/cu.usbmodemXXXX --ls      # list the card
+   python tools/pull.py /dev/cu.usbmodemXXXX           # copy new photos into ./photos
+   ```
+
+## Develop
 
 ```bash
-pip install -r tools/requirements.txt
+python3 -m venv tools/.venv && tools/.venv/bin/pip install -r tools/requirements.txt
 
-# 1. Wait for a frame on the serial port, then press RESET on the board
-python tools/capture.py /dev/cu.usbmodemXXXX
-#    -> frame.raw + frame_BGGR.png
-
-# 2. Develop it properly (writes all four Bayer orders plus a comparison sheet)
-python tools/debayer.py frame.raw            # size guessed from file length
-python tools/debayer.py frame.raw --full     # full-res bilinear demosaic
+tools/.venv/bin/python tools/debayer.py "/Volumes/NO NAME" --out ~/Pictures/log   # a whole card
+tools/.venv/bin/python tools/debayer.py photos/IMG_0025.RAW                       # one photo -> .jpg
 ```
+
+Size and bit depth are guessed from the file length. `--compare` writes all four Bayer orders side by side, `--half` is a fast preview, and `--flat` / `--no-color` turn off the contrast and colour steps.
 
 ## Links
 
